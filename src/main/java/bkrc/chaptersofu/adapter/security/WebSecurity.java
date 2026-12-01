@@ -5,6 +5,7 @@ import bkrc.chaptersofu.application.member.provided.MemberRegister;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -33,7 +34,10 @@ public class WebSecurity {
     private final PasswordEncoder passwordEncoder;
 
     @Bean
-    public SecurityFilterChain configure(HttpSecurity http) throws Exception {
+    public SecurityFilterChain configure(
+            HttpSecurity http,
+            @Value("${internal.api.key}") String internalApiKey
+    ) throws Exception {
         AuthenticationManagerBuilder authenticationManagerBuilder =
                 http.getSharedObject(AuthenticationManagerBuilder.class);
         authenticationManagerBuilder.userDetailsService(memberFinder).passwordEncoder(passwordEncoder);
@@ -63,6 +67,8 @@ public class WebSecurity {
                 )
                 .authenticationManager(authenticationManager)
                 .addFilterBefore(getJwtAuthorizationFilter(), UsernamePasswordAuthenticationFilter.class)
+                // 관리자 쿠폰 생성 요청은 사용자 로그인 대신 서비스 간 공유 키로 인증합니다.
+                .addFilterBefore(new InternalApiKeyFilter(internalApiKey), UsernamePasswordAuthenticationFilter.class)
                 .addFilter(getAuthenticationFilter(authenticationManager))
                 .headers((headers) -> headers
                         .frameOptions((frameOptions) -> frameOptions.sameOrigin()));

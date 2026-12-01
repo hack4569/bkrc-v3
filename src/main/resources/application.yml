@@ -1,5 +1,8 @@
 server:
   port: 8080
+  tomcat:
+    mbeanregistry:
+      enabled: true   # 이 설정이 없으면 tomcat_threads_busy가 수집되지 않음
 
 spring:
   batch:
@@ -17,8 +20,11 @@ spring:
     username: ${RABBITMQ_NAME}
     password: ${RABBITMQ_PW}
     publisher-confirm-type: correlated
+    template:
+      observation-enabled: true     # 메시지 발행 시간 지표
     listener:
       simple:
+        observation-enabled: true   # @RabbitListener 처리 시간 지표
         concurrency: 2
         max-concurrency: 4
         prefetch: 10
@@ -75,18 +81,39 @@ token:
   expiration-time: 86400000 #10 days
   secret: ${JWT_SECRET}
 
+internal:
+  # 관리자 앱의 쿠폰 생성 API를 보호하는 공유 비밀 키입니다. 코드 저장소에 값을 직접 두지 않습니다.
+  api:
+    key: ${BKRC_INTERNAL_API_KEY}
+
 load-test:
   auth-bypass-enabled: ${LOAD_TEST_AUTH_BYPASS_ENABLED:false}
 
 coupon:
   cache:
-    # 관리자 변경의 최대 지연을 짧게 유지하면서 반복 조회를 흡수합니다.
-    ttl: ${COUPON_CACHE_TTL:60s}
+    # 쿠폰 정책은 오픈 중 거의 바뀌지 않으므로 1시간 동안 캐시해 DB 재조회를 최소화합니다.
+    # 주의: 관리자가 정책을 바꾸면 최대 1시간(+jitter) 늦게 반영되므로, 수정 기능에서는 반드시 캐시를 evict해야 합니다.
+    ttl: ${COUPON_CACHE_TTL:1h}
     ttl-jitter: ${COUPON_CACHE_TTL_JITTER:20s}
     negative-ttl: ${COUPON_CACHE_NEGATIVE_TTL:10s}
     lock-ttl: ${COUPON_CACHE_LOCK_TTL:3s}
     lock-wait: ${COUPON_CACHE_LOCK_WAIT:1s}
-
+    # 쿠폰 캐시 TTL. stampede 측정 시 1000 (1초) 으로 오버라이드.
+    ttl-ms: ${COUPON_CACHE_TTL_MS:10000}
+    # SWR fresh window (캐시를 최신으로 보는 시간, ttl-ms 보다 짧게). 이 안: 즉시 반환, 넘으면 stale + 백그라운드 갱신.
+    fresh-ms: ${COUPON_CACHE_FRESH_MS:500}
+    # loader latency (DB 조회 지연시간) 시뮬레이션. loader 안에서 Thread.sleep. 0=비활성.
+    simulated-load-latency-ms: ${COUPON_CACHE_SIMULATED_LOAD_LATENCY_MS:0}
+  sold-out:
+    # 매진 플래그 Redis TTL.
+    ttl-seconds: ${COUPON_SOLD_OUT_TTL_SECONDS:86400}
+    # Application fast-path (Caffeine) TTL. 매진 직후 이 시간만큼 실제 매진을 아직 모를 수 있음.
+    fast-path-ttl-ms: ${COUPON_SOLD_OUT_FAST_PATH_TTL_MS:1000}
+  reconcile:
+    # 정합성 점검 배치 주기. 매 분 1회. 발급 시각 window 한 칸의 너비이기도 하다.
+    interval-ms: ${COUPON_RECONCILE_INTERVAL_MS:60000}
+    # 발급 시각 window 상한 여유분. 방금 발급돼 DB 가 아직 안 따라온 쿠폰은 cutoff(now - grace) 이후라 제외된다.
+    grace-period-ms: ${COUPON_RECONCILE_GRACE_PERIOD_MS:10000}
 resilience4j:
   circuitbreaker:
     instances:

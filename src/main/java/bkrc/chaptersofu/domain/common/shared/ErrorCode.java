@@ -31,6 +31,10 @@ public enum ErrorCode {
     COUPON_ALREADY_USED(HttpStatus.CONFLICT, "EC5", "이미 사용한 쿠폰입니다."),
     COUPON_NOT_VALID(HttpStatus.CONFLICT, "EC6", "쿠폰 유효기간이 아닙니다."),
     COUPON_OUT_OF_STOCK(HttpStatus.CONFLICT, "EC7", "쿠폰 재고가 모두 소진되어 더 이상 다운로드할 수 없습니다."),
+    // EC8, EC9 는 대기열 기능 제거로 삭제됐다. 클라이언트 혼동을 막기 위해 코드 번호를 재사용하지 않는다.
+    // 쿠폰 오픈 시각(startsAt) 이전에 다운로드를 시도한 경우. 리소스는 존재하지만 현재 상태와 충돌하므로 409를 사용한다.
+    // EC2(비활성/기간 아님)와 분리해 클라이언트가 "오픈 전" 안내(카운트다운 등)로 분기할 수 있게 한다.
+    COUPON_NOT_STARTED(HttpStatus.CONFLICT, "EC10", "아직 쿠폰 다운로드 시작 시각이 아닙니다."),
 
     AUTHENTICATION_FAILED(HttpStatus.UNAUTHORIZED, "EAU1","인증에 실패했습니다."),
     SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "ECM0", "에러가 발생하였습니다."),

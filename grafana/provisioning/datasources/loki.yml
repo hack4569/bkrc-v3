@@ -1,0 +1,11 @@
+# Grafana가 시작될 때 Loki 데이터소스를 자동으로 등록합니다.
+# UI에서 직접 추가하는 방식과 달리 grafana-data 볼륨을 지워도 설정이 유지됩니다.
+apiVersion: 1
+
+datasources:
+  - name: Loki
+    type: loki
+    access: proxy            # 브라우저가 아니라 Grafana 서버가 Loki에 요청합니다(compose 내부 주소 사용 가능).
+    url: http://loki:3100
+    isDefault: true          # 현재 Prometheus가 비활성화되어 있어 Loki를 기본 데이터소스로 둡니다.
+    editable: true

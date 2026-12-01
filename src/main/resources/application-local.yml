@@ -1,6 +1,11 @@
 spring:
   datasource:
     url: jdbc:mysql://localhost:3306/book_recommend?serverTimezone=UTC&useUnicode=true&charaterEncoding=utf-8
+  kafka:
+    # 호스트에서 실행하는 앱은 docker-compose의 HOST 리스너(9094)로 접속해야 합니다.
+    # 9092는 컨테이너 간 통신용(advertised: kafka:9092)이라 호스트에서 쓰면 메타데이터 응답의 kafka 호스트명을 해석하지 못해 연결이 실패합니다.
+    # 주의: KafkaConfig가 @Value로 이 값을 직접 읽으므로 누락되면 앱 기동이 실패합니다. prod 프로필에도 별도로 지정해야 합니다.
+    bootstrap-servers: localhost:9094
 
 # Controller 상세 인자 로그는 로컬에서만 활성화합니다. 운영 기본 INFO에서는 출력되지 않습니다.
 logging:
