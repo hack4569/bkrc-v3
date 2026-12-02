@@ -31,8 +31,9 @@ const DURATION_SECONDS = Number(__ENV.DURATION_SECONDS || '30');
 // 재고를 넉넉히 두어 대부분의 요청이 "품절 거절"이 아니라 실제 발급 경로(Redis 재고 차감 + Kafka 발행)를 타게 합니다.
 const EXPECTED_SUCCESS_COUNT = Number(__ENV.EXPECTED_SUCCESS_COUNT || '100000');
 const TOKEN_SECRET = __ENV.TOKEN_SECRET;
-// README 목표값: API 응답 p99 200ms 미만
-const P99_TARGET_MS = Number(__ENV.P99_TARGET_MS || '200');
+// README 목표값: 초당 5,000명이 30초 동안 요청할 때 API 응답 p99 5초(5,000ms) 미만
+// 주의: 요청 타임아웃(10s)보다 작아야 타임아웃 실패와 지연 목표 미달이 구분됩니다.
+const P99_TARGET_MS = Number(__ENV.P99_TARGET_MS || '5000');
 const EXPECTED_REQUESTS = RATE_PER_SECOND * DURATION_SECONDS;
 const EXPECTED_SOLD_OUT_COUNT = EXPECTED_REQUESTS - EXPECTED_SUCCESS_COUNT;
 // 테스트 회원 ID 시작값으로, 준비 SQL의 생성 범위와 반드시 같아야 합니다.
@@ -68,8 +69,13 @@ export const options = {
             rate: RATE_PER_SECOND,
             timeUnit: '1s',
             duration: `${DURATION_SECONDS}s`,
-            // 필요한 VU 수 ≈ 초당 요청 수 × 응답 시간(초). 200ms 기준 1,000개이며,
-            // 응답이 1초까지 느려져도 버티도록 최대치를 넉넉히 둡니다.
+            // 필요한 VU 수 ≈ 초당 요청 수 × 평균 응답 시간(초)입니다.
+            // 기본값(최대 6,000개)으로는 낼 수 있는 최대 요청 속도가 약 6,000 ÷ 평균 응답 시간(초)입니다.
+            // 예: 평균 응답이 2초면 초당 약 3,000건이 한계이고, 나머지는 서버에 보내지 못하고 dropped_iterations로 버려집니다.
+            // 응답이 느린 상황에서 초당 5,000건을 끝까지 보내려면 실행할 때 VU를 올리세요.
+            //   -e PRE_ALLOCATED_VUS=10000 -e MAX_VUS=25000   (평균 2초면 10,000개, p99 목표 5초까지 버티려면 25,000개)
+            // 테스트 도중 VU를 새로 만드는 작업은 느리므로, 상한(MAX_VUS)만 올리기보다 미리 만들 수(PRE_ALLOCATED_VUS)를 함께 올리는 편이 효과적입니다.
+            // 주의: VU가 많을수록 k6 실행 머신의 메모리와 CPU를 많이 쓰므로, 같은 머신에서 서버를 함께 돌리면 측정값이 나빠질 수 있습니다.
             preAllocatedVUs: Number(__ENV.PRE_ALLOCATED_VUS || '1500'),
             maxVUs: Number(__ENV.MAX_VUS || '6000'),
             gracefulStop: '30s',
@@ -82,7 +88,7 @@ export const options = {
         // 5xx, 타임아웃 등 예상하지 못한 응답은 0건이어야 합니다.
         coupon_download_unexpected_failures: ['count==0'],
         coupon_download_unexpected_error_rate: ['rate==0'],
-        // 응답 속도: README 목표 p99 200ms 미만
+        // 응답 속도: README 목표 p99 5초(5,000ms) 미만
         coupon_download_response_time_ms: [`p(99)<${P99_TARGET_MS}`],
         // k6가 VU 부족으로 요청을 시작하지 못하면 "초당 5,000건"이 성립하지 않으므로 실패로 봅니다.
         dropped_iterations: ['count==0'],

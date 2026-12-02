@@ -25,8 +25,11 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+// 클래스 단위 @Transactional 을 두지 않는다.
+// 이유: download() 는 Redis·Kafka 만 사용하는데, 클래스 단위 트랜잭션이면 요청마다 DB 커넥션을 붙잡아
+//       대량 발급 시 Hikari 풀(20개)이 고갈되고 요청이 줄을 서서 타임아웃이 났다.
+// 주의: DB 를 쓰는 메서드(createCoupon, use 등)를 추가할 때는 메서드에 @Transactional 을 직접 붙여야 한다.
 @Service
-@Transactional
 @RequiredArgsConstructor
 @Slf4j
 public class CouponModifyService implements CouponRegister {
@@ -91,7 +94,12 @@ public class CouponModifyService implements CouponRegister {
      *
      * <p>주의: 상태 검사와 markUsed 사이에 같은 쿠폰에 대한 동시 요청이 들어오면 둘 다 통과할 수 있다.
      * 완전한 중복 사용 방지가 필요하면 Issuance 에 @Version(낙관적 락) 등을 추가해야 한다.
+     *
+     * <p>트랜잭션 필수: markUsed 는 엔티티 상태만 바꾸고 변경 감지(dirty checking)로 커밋 시 UPDATE 된다.
+     * 트랜잭션이 없으면 변경이 DB 에 반영되지 않는데도 AfterCommitExecutor 가 완료 로그를 즉시 남겨,
+     * 저장되지 않은 사용을 성공으로 기록하게 된다.
      */
+    @Transactional
     @Override
     public Issuance use(Long issuanceId, Long memberId) {
         Issuance issuance = issuanceRepository.findById(issuanceId)

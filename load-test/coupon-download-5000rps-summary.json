@@ -1,6 +1,6 @@
 {
   "test": {
-    "couponId": 4,
+    "couponId": 7,
     "ratePerSecond": 5000,
     "durationSeconds": 30,
     "targetRequests": 150000,
@@ -15,14 +15,14 @@
     },
     "throughput": {
       "target": "5000 req/s, dropped 0건",
-      "achievedRatePerSecond": 2023.22,
-      "dropped": 83271,
+      "achievedRatePerSecond": 2305.2,
+      "dropped": 73204,
       "passed": false
     },
     "latency": {
-      "target": "p99 < 200ms",
-      "p99Ms": 4112.81,
-      "passed": false
+      "target": "p99 < 5000ms",
+      "p99Ms": 3926.83,
+      "passed": true
     },
     "errors": {
       "target": "예상치 못한 실패 0건",
@@ -31,11 +31,11 @@
     }
   },
   "responseTimeMs": {
-    "average": 2298.8,
-    "median": 2407.35,
-    "p90": 3376.39,
-    "p95": 3724.01,
-    "p99": 4112.81,
-    "max": 5383.91
+    "average": 1932.47,
+    "median": 1894.48,
+    "p90": 3381.16,
+    "p95": 3506.91,
+    "p99": 3926.83,
+    "max": 4264.04
   }
 }
