@@ -35,8 +35,8 @@ services:
       - "15672:15672"
     restart: unless-stopped
     environment:
-      RABBITMQ_DEFAULT_USER: guestuser      # ← 이 값
-      RABBITMQ_DEFAULT_PASS: guestuser      # ← 이 값
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_NAME:guestuser}      # ← 이 값
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PW}      # ← 이 값
     networks:                                # ← 추가
       - bkrc-network
   kafka:
@@ -64,19 +64,19 @@ services:
       timeout: 5s
       retries: 20
   # Prometheus — 메트릭 수집
-#  prometheus:
-#    image: prom/prometheus:latest
-#    container_name: prometheus
-#    ports:
-#      - "9090:9090"
-#    volumes:
-#      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
-#      - prometheus-data:/prometheus
-#    command:
-#      - '--config.file=/etc/prometheus/prometheus.yml'
-#      - '--storage.tsdb.retention.time=15d' # 15일 보관
-#    networks:
-#      - bkrc-network
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.retention.time=15d' # 15일 보관
+    networks:
+      - bkrc-network
 
   # Grafana — 메트릭 시각화
   grafana:
@@ -221,5 +221,5 @@ volumes:
   alloy-data:    # Alloy 파일 읽기 위치(position) 저장
   redis-data:
 # jenkins_home:
-  n8n-data:
-  n8n-postgres-data:
+#  n8n-data:
+#  n8n-postgres-data:
