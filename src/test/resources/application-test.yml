@@ -3,6 +3,13 @@ spring:
     exclude:
       - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
       - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+  kafka:
+    # KafkaConfig 가 @Value 로 이 값을 필수로 읽으므로 테스트에도 지정해야 컨텍스트가 뜬다.
+    # 테스트에는 실제 브로커가 없으므로 아래 설정으로 연결 시도 자체를 막는다. 주소는 형식만 맞춘 더미 값이다.
+    bootstrap-servers: localhost:9094
+    admin:
+      # 기동 시 NewTopic 빈으로 토픽 생성을 시도하지 않게 한다. 켜 두면 브로커 연결 타임아웃만큼 테스트가 느려진다.
+      auto-create: false
   h2:
     console:
       enabled: true
@@ -32,3 +39,9 @@ resilience4j:
         limitForPeriod: 1000
         limitRefreshPeriod: 30s
         timeoutDuration: 5s
+
+app:
+  kafka:
+    listener:
+      # @KafkaListener 컨테이너를 시작하지 않는다. 주의: Kafka 소비 로직을 검증하려면 EmbeddedKafka 등을 붙이고 true 로 바꿔야 한다.
+      auto-startup: false

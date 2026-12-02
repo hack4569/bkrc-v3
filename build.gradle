@@ -21,7 +21,9 @@ repositories {
 
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter'
-
+    implementation("org.springframework.kafka:spring-kafka")
+    // SoldOutState 의 in-process fast-path 캐시.
+    implementation("com.github.ben-manes.caffeine:caffeine:3.1.8")
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-aop'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'

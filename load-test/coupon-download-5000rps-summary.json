@@ -1,0 +1,41 @@
+{
+  "test": {
+    "couponId": 7,
+    "ratePerSecond": 5000,
+    "durationSeconds": 30,
+    "targetRequests": 150000,
+    "expectedSuccesses": 100000,
+    "expectedSoldOuts": 50000
+  },
+  "goals": {
+    "consistency": {
+      "target": "초과 발급 0건",
+      "overIssued": 0,
+      "passed": false
+    },
+    "throughput": {
+      "target": "5000 req/s, dropped 0건",
+      "achievedRatePerSecond": 2305.2,
+      "dropped": 73204,
+      "passed": false
+    },
+    "latency": {
+      "target": "p99 < 5000ms",
+      "p99Ms": 3926.83,
+      "passed": true
+    },
+    "errors": {
+      "target": "예상치 못한 실패 0건",
+      "unexpectedFailures": 0,
+      "passed": true
+    }
+  },
+  "responseTimeMs": {
+    "average": 1932.47,
+    "median": 1894.48,
+    "p90": 3381.16,
+    "p95": 3506.91,
+    "p99": 3926.83,
+    "max": 4264.04
+  }
+}

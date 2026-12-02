@@ -1,0 +1,42 @@
+// Spring 앱이 logback으로 남기는 JSON 로그 파일(./logs/bkrc.yyyy-MM-dd.json)을 읽어 Loki로 전송합니다.
+// 앱이 호스트에서 실행되므로 docker-compose에서 ./logs 폴더를 /var/log/bkrc로 읽기 전용 마운트해 사용합니다.
+
+// 수집 대상 파일을 찾습니다. 날짜별로 새 파일이 생겨도 패턴에 맞으면 자동으로 수집합니다.
+local.file_match "bkrc" {
+  path_targets = [{"__path__" = "/var/log/bkrc/*.json", "job" = "bkrc"}]
+}
+
+// 파일 끝을 따라가며(tail) 새 줄을 읽습니다. 읽은 위치는 Alloy 데이터 폴더에 저장되어 재시작해도 이어서 읽습니다.
+loki.source.file "bkrc" {
+  targets    = local.file_match.bkrc.targets
+  forward_to = [loki.process.bkrc.receiver]
+}
+
+loki.process "bkrc" {
+  // logback의 logstash 형식 필드를 꺼냅니다. '@'로 시작하는 키는 JMESPath에서 따옴표로 감싸야 합니다.
+  stage.json {
+    expressions = { level = "level", ts = "\"@timestamp\"" }
+  }
+
+  // 수집 시각이 아니라 로그에 찍힌 시각으로 저장해야 Alloy가 늦게 읽어도 시간축이 어긋나지 않습니다.
+  stage.timestamp {
+    source = "ts"
+    format = "RFC3339"
+  }
+
+  // 라벨은 값 종류가 적은 level만 둡니다.
+  // 주의: traceId, memberId처럼 값이 계속 늘어나는 필드를 라벨로 만들면 스트림이 폭증해 Loki 성능이 크게 떨어집니다.
+  //       그런 값은 조회할 때 `| json`으로 필터링합니다.
+  stage.labels {
+    values = { level = "" }
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+// compose 네트워크 안의 Loki 서비스 이름으로 전송합니다.
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

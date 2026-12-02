@@ -1,5 +1,21 @@
 services:
-#  dock
+#  bkrc:
+#    build: .                                 # Dockerfile 위치
+#    container_name: bkrc
+#    restart: unless-stopped
+#    ports:
+#      - "8080:8080"
+#    env_file:
+#      - .env
+#    environment:
+#      - SPRING_PROFILES_ACTIVE=prod
+#    extra_hosts:
+#      - "host.docker.internal:host-gateway"
+#    depends_on:
+#      - rabbitmq
+#      - redis
+#    networks:
+#      - bkrc-network
 #  jenkins:
 #    image: jenkins/jenkins:lts
 #    container_name: jenkins
@@ -23,6 +39,30 @@ services:
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PW}      # ← 이 값
     networks:                                # ← 추가
       - bkrc-network
+  kafka:
+    # Kafka 3.8 부터 KRaft 모드가 기본이라 ZooKeeper 없음.
+    image: apache/kafka:3.8.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,HOST://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://localhost:9094
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    ports:
+      - "9094:9094"
+    healthcheck:
+      test: [ "CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092" ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
   # Prometheus — 메트릭 수집
   prometheus:
     image: prom/prometheus:latest
@@ -46,11 +86,49 @@ services:
       - "3000:3000"
     volumes:
       - grafana-data:/var/lib/grafana
+      # 데이터소스(Loki) 자동 등록 설정을 읽기 전용으로 연결합니다.
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
     environment:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=admin
+    # prometheus 서비스가 주석 처리되어 있어 존재하지 않는 서비스를 참조하면 compose 실행이 실패합니다.
+    # 현재 실제로 연결하는 데이터소스인 loki만 의존하도록 변경했습니다.
+    # 주의: prometheus 주석을 다시 풀면 여기에도 prometheus를 추가하세요.
     depends_on:
-      - prometheus
+      - loki
+    networks:
+      - bkrc-network
+
+  # Loki — 로그 저장소 (Grafana에서 LogQL로 조회)
+  loki:
+    image: grafana/loki:latest        # 동작 확인 후 특정 버전으로 고정하는 것을 권장합니다.
+    container_name: loki
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/config.yml
+    volumes:
+      - ./loki/loki-config.yml:/etc/loki/config.yml:ro
+      - loki-data:/loki
+    restart: unless-stopped
+    networks:
+      - bkrc-network
+
+  # Alloy — 호스트에서 실행 중인 앱의 로그 파일을 읽어 Loki로 전송하는 수집기 (Promtail 후속)
+  alloy:
+    image: grafana/alloy:latest
+    container_name: alloy
+    ports:
+      - "12345:12345"                 # Alloy UI: 파이프라인 상태와 수집 대상 파일 확인용
+    command: run --server.http.listen-addr=0.0.0.0:12345 --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      # 앱이 호스트의 ./logs에 남기는 JSON 로그를 읽기 전용으로 연결합니다.
+      - ./logs:/var/log/bkrc:ro
+      # 파일을 어디까지 읽었는지(position) 저장해 재시작 시 로그가 중복 전송되지 않게 합니다.
+      - alloy-data:/var/lib/alloy/data
+    depends_on:
+      - loki
+    restart: unless-stopped
     networks:
       - bkrc-network
 
@@ -83,8 +161,8 @@ services:
 #      timeout: 5s
 #      retries: 5
 #    networks:
-#      - book-network
-#
+#      - bkrc-network
+
 #  n8n:
 #    # Pin N8N_VERSION in n8n/.env after validating an upgrade.
 #    image: docker.n8n.io/n8nio/n8n:${N8N_VERSION:-latest}
@@ -117,8 +195,10 @@ services:
 #      n8n-postgres:
 #        condition: service_healthy
 #    networks:
-#      - book-network
-#
+#      - bkrc-network
+
+  # n8n 외부 노출용 터널이라 n8n과 함께 비활성화합니다.
+  # 주의: n8n만 주석 처리하고 이 서비스를 남기면 depends_on: n8n 참조 때문에 compose 실행이 실패합니다.
 #  cloudflared:
 #    image: cloudflare/cloudflared:latest
 #    container_name: cloudflared
@@ -129,7 +209,7 @@ services:
 #    depends_on:
 #      - n8n
 #    networks:
-#      - book-network
+#      - bkrc-network
 networks:
   bkrc-network:
     driver: bridge
@@ -137,6 +217,8 @@ networks:
 volumes:
   prometheus-data:
   grafana-data:
+  loki-data:     # Loki 로그 청크·인덱스 저장
+  alloy-data:    # Alloy 파일 읽기 위치(position) 저장
   redis-data:
 # jenkins_home:
 #  n8n-data:

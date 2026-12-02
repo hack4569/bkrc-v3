@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    테스트 전용 로그 설정입니다. Spring Boot는 logback-test.xml이 있으면 logback-spring.xml보다 먼저 사용합니다.
+
+    운영 설정은 성능을 위해 비동기 출력(AsyncAppender)을 쓰지만, 테스트는 OutputCapture로 출력된 로그를
+    즉시 검증하므로 기록 시점이 늦어지면 실패합니다. 또한 프로필이 없는 @DataJpaTest 등도 같은 JVM에서
+    로그 설정을 다시 초기화하므로, 프로필 분기 대신 테스트 클래스패스 전용 파일로 동기 출력을 보장합니다.
+    주의: 테스트에서는 파일 로그를 남기지 않습니다(logs/ 디렉터리 오염 방지).
+-->
+<configuration>
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>
+                %d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %highlight(%-5level) traceId=%X{traceId:-} %cyan(%logger{36}) - %msg %kvp%n
+            </pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <root level="info">
+        <appender-ref ref="CONSOLE" />
+    </root>
+</configuration>

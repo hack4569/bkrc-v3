@@ -5,64 +5,60 @@ import lombok.Getter;
 
 import java.time.LocalDateTime;
 
-/**
- * 관리자가 등록한 쿠폰 정책입니다.
- * 게시 기간은 사용자 화면 노출 기간이고, 유효기간은 다운로드 및 사용 가능 기간입니다.
- */
 @Entity
-@Table(name = "coupon")
 @Getter
+@Table(name = "coupon")
 public class Coupon {
+
+    @Column(nullable = false, length = 80)
+    private String name;
+
+    @Column(name = "total_quantity", nullable = false)
+    private int totalQuantity;
+
+    @Column(name = "issued_quantity", nullable = false)
+    private int issuedQuantity;
+
+    @Column(name = "validity_days", nullable = false)
+    private int validityDays;
+
+    @Column(name = "starts_at")
+    private LocalDateTime startsAt;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long couponId;
 
-    @Column(nullable = false, length = 100)
-    private String name;
-
-    @Column(nullable = false)
-    private LocalDateTime validFrom;
-
-    @Column(nullable = false)
-    private LocalDateTime validUntil;
-
-    @Column(nullable = false)
-    private LocalDateTime publishFrom;
-
-    @Column(nullable = false)
-    private LocalDateTime publishUntil;
-
-    @Column(nullable = false)
-    private int stock;
-
-    @Column(nullable = false)
-    private int issuedCount;
-
-    @Column(nullable = false)
-    private boolean active;
-
-    protected Coupon() {}
-
-    public static Coupon create(String name, LocalDateTime validFrom, LocalDateTime validUntil,
-                                LocalDateTime publishFrom, LocalDateTime publishUntil, int stock) {
-        Coupon coupon = new Coupon();
-        coupon.name = name;
-        coupon.validFrom = validFrom;
-        coupon.validUntil = validUntil;
-        coupon.publishFrom = publishFrom;
-        coupon.publishUntil = publishUntil;
-        coupon.stock = stock;
-        coupon.issuedCount = 0;
-        coupon.active = true;
-        return coupon;
+    protected Coupon() {
     }
 
-    /**
-     * 활성 상태, 게시 기간, 유효기간을 만족하는지 확인합니다. 재고는 Redis에서 판단합니다.
-     * 시작일과 종료일의 경계 시각은 유효한 시각으로 포함합니다.
-     */
-    public boolean isDownloadableAt(LocalDateTime now) {
-        return active && !now.isBefore(publishFrom) && !now.isAfter(publishUntil)
-                && !now.isBefore(validFrom) && !now.isAfter(validUntil);
+    public Coupon(String name, int totalQuantity, int validityDays, LocalDateTime startsAt) {
+        this(name, totalQuantity, 0, validityDays, startsAt, LocalDateTime.now(), null);
     }
+
+    public Coupon(
+            String name,
+            int totalQuantity,
+            int issuedQuantity,
+            int validityDays,
+            LocalDateTime startsAt,
+            LocalDateTime createdAt,
+            Long id
+    ) {
+        this.name = name;
+        this.totalQuantity = totalQuantity;
+        this.issuedQuantity = issuedQuantity;
+        this.validityDays = validityDays;
+        this.startsAt = startsAt;
+        this.createdAt = createdAt;
+        this.couponId = id;
+    }
+
+    public boolean isBookingOpen(LocalDateTime now) {
+        return startsAt == null || !now.isBefore(startsAt);
+    }
+
 }

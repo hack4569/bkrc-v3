@@ -1,0 +1,148 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="coupon-architecture" name="쿠폰 발급 아키텍처">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1240" pageHeight="920" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- 제목 -->
+        <mxCell id="title" value="선착순 쿠폰 발급 아키텍처 (Redis 예약 → Outbox → RabbitMQ → DB 확정)" style="text;html=1;fontSize=18;fontStyle=1;align=left;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="20" y="10" width="900" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- 사용자 -->
+        <mxCell id="client" value="사용자" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;" vertex="1" parent="1">
+          <mxGeometry x="55" y="270" width="40" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- 애플리케이션 서버 -->
+        <mxCell id="app" value="Spring Boot Application (bkrc-v3)" style="rounded=1;arcSize=3;whiteSpace=wrap;html=1;dashed=1;fillColor=#f5f5f5;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=10;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="160" y="60" width="600" height="700" as="geometry" />
+        </mxCell>
+        <mxCell id="api" value="&lt;b&gt;CouponApi&lt;/b&gt;&lt;br&gt;POST /v1/coupons/{id}/download" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="185" y="265" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="service" value="&lt;b&gt;CouponModifyService.download()&lt;/b&gt;&lt;br&gt;@Transactional&lt;br&gt;&lt;div style=&quot;text-align:left&quot;&gt;1) 쿠폰 조회 → 2) Redis 예약 → 3) Outbox 저장&lt;br&gt;트랜잭션 실패 시 afterCompletion에서 Redis 예약 롤백&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="400" y="250" width="330" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="producer" value="&lt;b&gt;OutboxProducer&lt;/b&gt;&lt;br&gt;@TransactionalEventListener(AFTER_COMMIT)&lt;br&gt;발행 실패 시 Outbox PENDING 유지" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="400" y="430" width="330" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="scheduler" value="&lt;b&gt;OutboxRecoveryScheduler&lt;/b&gt;&lt;br&gt;5분 주기 · PENDING 100건&lt;br&gt;ShedLock" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="185" y="430" width="170" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="confirm" value="&lt;b&gt;ConfirmCallback&lt;/b&gt;&lt;br&gt;(RabbitTemplate)&lt;br&gt;ACK → Outbox 삭제" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="185" y="545" width="170" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="consumer" value="&lt;b&gt;CouponIssueConsumer&lt;/b&gt;&lt;br&gt;@RabbitListener · 재시도 3회&lt;br&gt;insertIfAbsent (멱등 저장)&lt;br&gt;중복 시 Redis 카운터 보상" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="400" y="640" width="330" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- Redis -->
+        <mxCell id="redis" value="&lt;b&gt;Redis&lt;/b&gt;&lt;br&gt;&lt;div style=&quot;text-align:left&quot;&gt;coupon::{id}::state (issuedCount, stock)&lt;br&gt;coupon::{id}::members (Set)&lt;br&gt;Lua: issue / rollback / compensate&lt;/div&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="860" y="70" width="320" height="150" as="geometry" />
+        </mxCell>
+
+        <!-- MySQL -->
+        <mxCell id="mysql" value="&lt;b&gt;MySQL&lt;/b&gt;&lt;br&gt;&lt;div style=&quot;text-align:left&quot;&gt;coupon&lt;br&gt;outbox (PENDING)&lt;br&gt;member_coupon (UK: coupon_id, member_id)&lt;/div&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="860" y="270" width="320" height="160" as="geometry" />
+        </mxCell>
+
+        <!-- RabbitMQ -->
+        <mxCell id="rabbit" value="RabbitMQ" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;verticalAlign=top;align=left;spacingLeft=10;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="860" y="480" width="320" height="280" as="geometry" />
+        </mxCell>
+        <mxCell id="exchange" value="couponExchange&lt;br&gt;(direct)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="880" y="520" width="130" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="queue" value="couponIssueQueue&lt;br&gt;(durable)" style="shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;fillColor=#ffffff;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="1035" y="610" width="130" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="dlx" value="deadLetterExchange" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="880" y="695" width="130" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="dlq" value="deadLetterQueue&lt;br&gt;(수동 재처리)" style="shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;fillColor=#ffffff;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="1035" y="695" width="130" height="45" as="geometry" />
+        </mxCell>
+
+        <!-- 정상 흐름 (실선) -->
+        <mxCell id="e1" value="① 발급 요청" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;" edge="1" parent="1" source="client" target="api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;" edge="1" parent="1" source="api" target="service">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="② 쿠폰 조회&lt;br&gt;④ Outbox 저장&lt;br&gt;(같은 트랜잭션)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=1;exitY=0.7;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="service" target="mysql">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="③ Lua 원자 예약&lt;br&gt;(기간·중복·재고 검사)&lt;br&gt;timeout 500ms" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=1;exitY=0.25;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;entryPerimeter=0;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="service" target="redis">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="⑤ 커밋 후 OutboxEvent" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;labelBackgroundColor=#f5f5f5;" edge="1" parent="1" source="service" target="producer">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="⑥ 발행 (publisher confirm)&lt;br&gt;connection-timeout 2s" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="producer" target="exchange">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="800" y="465" />
+              <mxPoint x="800" y="545" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" value="coupon.issued" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;labelBackgroundColor=#ffe6cc;" edge="1" parent="1" source="exchange" target="queue">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="⑦ 소비" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="queue" target="consumer">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="820" y="635" />
+              <mxPoint x="820" y="667" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e9" value="⑧ member_coupon 저장 (최종 확정)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.15;entryY=1;entryDx=0;entryDy=-6;entryPerimeter=0;labelBackgroundColor=#f5f5f5;" edge="1" parent="1" source="consumer" target="mysql">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="565" y="600" />
+              <mxPoint x="840" y="600" />
+              <mxPoint x="840" y="450" />
+              <mxPoint x="908" y="450" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- 확인/복구 흐름 (점선) -->
+        <mxCell id="e10" value="ACK / NACK" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;dashed=1;strokeColor=#d6b656;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;labelBackgroundColor=#f5f5f5;" edge="1" parent="1" source="exchange" target="confirm">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="945" y="505" />
+              <mxPoint x="780" y="505" />
+              <mxPoint x="780" y="580" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e11" value="PENDING 재발행" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;dashed=1;strokeColor=#d6b656;labelBackgroundColor=#f5f5f5;" edge="1" parent="1" source="scheduler" target="producer">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- 실패 경로 (빨간 점선) -->
+        <mxCell id="e12" value="3회 실패" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;dashed=1;strokeColor=#b85450;fontColor=#b85450;exitX=0;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;labelBackgroundColor=#ffe6cc;" edge="1" parent="1" source="queue" target="dlx">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1035" y="675" />
+              <mxPoint x="945" y="675" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e13" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;dashed=1;strokeColor=#b85450;" edge="1" parent="1" source="dlx" target="dlq">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- 범례 -->
+        <mxCell id="legend" value="&lt;b&gt;범례&lt;/b&gt;&lt;br&gt;&lt;div style=&quot;text-align:left&quot;&gt;실선: 정상 발급 흐름 (①~⑧)&lt;br&gt;노란 점선: 발행 확인 · Outbox 복구&lt;br&gt;빨간 점선: Consumer 실패 → DLQ&lt;br&gt;API 응답은 ⑤ 커밋 시점에 반환되고, DB 확정(⑧)은 비동기로 처리됩니다.&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#999999;align=left;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="160" y="790" width="600" height="100" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

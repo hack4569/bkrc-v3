@@ -1,8 +1,18 @@
 spring:
   datasource:
     url: jdbc:mysql://localhost:3306/book_recommend?serverTimezone=UTC&useUnicode=true&charaterEncoding=utf-8
+  kafka:
+    # 호스트에서 실행하는 앱은 docker-compose의 HOST 리스너(9094)로 접속해야 합니다.
+    # 9092는 컨테이너 간 통신용(advertised: kafka:9092)이라 호스트에서 쓰면 메타데이터 응답의 kafka 호스트명을 해석하지 못해 연결이 실패합니다.
+    # 주의: KafkaConfig가 @Value로 이 값을 직접 읽으므로 누락되면 앱 기동이 실패합니다. prod 프로필에도 별도로 지정해야 합니다.
+    bootstrap-servers: localhost:9094
 
 # Controller 상세 인자 로그는 로컬에서만 활성화합니다. 운영 기본 INFO에서는 출력되지 않습니다.
+# 부하테스트 시에는 환경변수로 요청별 로그를 끕니다. 초당 5,000건이면 요청당 3줄(TRACE 2 + INFO 1)이 초당 15,000줄이 되어
+# 비동기 로그 큐(neverBlock=false)가 가득 차고 요청 스레드가 대기해 처리량이 떨어지기 때문입니다.
+#   CONTROLLER_TRACE_LOG_LEVEL=INFO HTTP_REQUEST_LOG_LEVEL=WARN ./gradlew bootRun --args='--spring.profiles.active=local'
+# 주의: HTTP_REQUEST_LOG_LEVEL=WARN 이면 요청별 traceId 로그가 남지 않아 개별 요청 추적이 어려워집니다.
 logging:
   level:
-    bkrc.chaptersofu.adapter.webapi.ControllerTraceLoggingAspect: TRACE
+    bkrc.chaptersofu.adapter.webapi.ControllerTraceLoggingAspect: ${CONTROLLER_TRACE_LOG_LEVEL:TRACE}
+    bkrc.chaptersofu.adapter.webapi.HttpRequestLoggingFilter: ${HTTP_REQUEST_LOG_LEVEL:INFO}
