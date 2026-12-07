@@ -1,122 +1,112 @@
 package bkrc.chaptersofu.application.coupon;
 
-import bkrc.chaptersofu.domain.common.shared.ErrorCode;
+import bkrc.chaptersofu.application.coupon.soldout.SoldOutProperties;
+import bkrc.chaptersofu.application.support.CacheMetrics;
+import bkrc.chaptersofu.domain.common.shared.DataSerializer;
 import bkrc.chaptersofu.domain.coupon.Coupon;
-import bkrc.chaptersofu.domain.coupon.CouponException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.script.RedisScript;
-import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /**
- * Redis Lua 스크립트 결과 코드를 도메인 예외로 변환하는 규칙을 검증한다.
- * 실제 Redis 없이 StringRedisTemplate을 목으로 대체하므로 스크립트 자체의 동작은 검증 대상이 아니다.
+ * CouponRedisRepository 가 Lua 스크립트에 올바른 키·인자를 넘기고, 캐시 조회 결과(HIT/LOAD)를 올바르게 처리하는지 검증한다.
+ *
+ * <p>StringRedisTemplate 을 mock 으로 대체하므로 issue.lua / cache-single-flight-swr.lua 스크립트 자체의
+ * 원자성·경계 동작(재고 0, 중복, 품절 플래그)은 검증하지 않는다. 그 검증에는 실제 Redis(Testcontainers 등)가 필요하다.
+ * Lua 결과 코드를 예외로 바꾸는 규칙은 CouponService 의 책임이므로 CouponServiceTest 에서 검증한다.
  */
 class CouponRedisRepositoryTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 28, 12, 0);
+    private static final long CACHE_TTL_MS = 10_000L;
 
     private StringRedisTemplate redisTemplate;
+    private CacheMetrics cacheMetrics;
     private CouponRedisRepository repository;
-    private Coupon coupon;
 
     @BeforeEach
     void setUp() {
         redisTemplate = mock(StringRedisTemplate.class);
-        repository = new CouponRedisRepository(redisTemplate);
-        coupon = Coupon.create("테스트 쿠폰", NOW.minusDays(1), NOW.plusDays(1),
-                NOW.minusDays(1), NOW.plusDays(1), 10);
-        // IDENTITY 전략이라 영속화 전에는 ID가 없으므로 Redis 키 생성을 위해 직접 지정한다.
-        ReflectionTestUtils.setField(coupon, "couponId", 1L);
-    }
-
-    @Test
-    void 발급_스크립트가_성공하면_발급_순번을_반환한다() {
-        givenScriptResult(List.of(1L, 3L));
-
-        int issuedCount = repository.issue(coupon, 10L, NOW, 0L);
-
-        assertThat(issuedCount).isEqualTo(3);
-        // Redis Cluster에서도 같은 슬롯에 배치되도록 hash tag가 포함된 키를 사용해야 한다.
-        verify(redisTemplate).execute(any(RedisScript.class),
-                eq(List.of("coupon::{1}::state", "coupon::{1}::members")), any(Object[].class));
-    }
-
-    @ParameterizedTest
-    @CsvSource({
-            "-2, COUPON_NOT_DOWNLOADABLE",
-            "-3, COUPON_ALREADY_ISSUED",
-            "-4, COUPON_OUT_OF_STOCK",
-            "99, SERVER_ERROR"
-    })
-    void 발급_실패_코드는_대응하는_예외로_변환한다(long code, ErrorCode expected) {
-        givenScriptResult(List.of(code, 0L));
-
-        CouponException exception = catchThrowableOfType(CouponException.class,
-                () -> repository.issue(coupon, 10L, NOW, 0L));
-
-        assertThat(exception.getErrorCode()).isEqualTo(expected);
-    }
-
-    @Test
-    void 스크립트_결과가_비정상이면_서버_오류로_처리한다() {
-        givenScriptResult(List.of(1L));
-
-        CouponException exception = catchThrowableOfType(CouponException.class,
-                () -> repository.issue(coupon, 10L, NOW, 0L));
-
-        assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.SERVER_ERROR);
+        cacheMetrics = mock(CacheMetrics.class);
+        repository = new CouponRedisRepository(
+                cacheMetrics,
+                redisTemplate,
+                new CouponCacheProperties(CACHE_TTL_MS, 1_000L, 0L),
+                new SoldOutProperties(60L, 1_000L)
+        );
     }
 
     @Test
     @SuppressWarnings("unchecked")
-    void 남은_재고는_Redis_카운터를_우선하고_없으면_DB_발급수를_사용한다() {
-        HashOperations<String, Object, Object> hashOperations = mock(HashOperations.class);
-        when(redisTemplate.opsForHash()).thenReturn(hashOperations);
+    void 발급_시도는_쿠폰별_재고_회원_품절_키와_대사_인덱스를_넘긴다() {
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(Object[].class))).thenReturn(1L);
 
-        when(hashOperations.get("coupon::{1}::state", "issuedCount")).thenReturn("4");
-        assertThat(repository.remainingStock(coupon, 0L)).isEqualTo(6);
+        long result = repository.tryIssue(1L, 10L);
 
-        when(hashOperations.get("coupon::{1}::state", "issuedCount")).thenReturn(null);
-        assertThat(repository.remainingStock(coupon, 7L)).isEqualTo(3);
-
-        // 발급 수가 재고보다 많아도 음수 재고가 노출되지 않아야 한다.
-        assertThat(repository.remainingStock(coupon, 20L)).isZero();
+        assertThat(result).isEqualTo(1L);
+        // issue.lua 의 KEYS 순서(stock, users, sold_out, reconcile_index)와 어긋나면 엉뚱한 키를 차감하게 된다.
+        verify(redisTemplate).execute(any(RedisScript.class),
+                eq(List.of("coupon:1:stock", "coupon:1:users", "coupon:1:sold_out", "coupon:reconcile:recent")),
+                any(Object[].class));
     }
 
     @Test
-    void 초기화_여부는_상태_키_존재로_판단한다() {
-        when(redisTemplate.hasKey("coupon::{1}::state")).thenReturn(true);
+    @SuppressWarnings("unchecked")
+    void 재고_초기화는_총수량을_재고_키에_기록한다() {
+        ValueOperations<String, String> values = mock(ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(values);
 
-        assertThat(repository.isInitialized(1L)).isTrue();
-        assertThat(repository.isInitialized(2L)).isFalse();
+        repository.initStock(1L, 100);
+
+        verify(values).set("coupon:1:stock", "100");
     }
 
     @Test
-    void 롤백과_중복_보상은_각각의_키로_스크립트를_실행한다() {
-        repository.rollback(1L, 10L);
-        repository.compensateDuplicate(1L, 10L, 100L);
+    @SuppressWarnings("unchecked")
+    void 캐시_HIT이면_DB를_조회하지_않고_캐시된_쿠폰을_반환한다() {
+        Coupon cached = new Coupon("캐시 쿠폰", 100, 0, 7, NOW, NOW, 1L);
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(Object[].class)))
+                .thenReturn(List.of("HIT", DataSerializer.serialize(cached)));
+        Supplier<Coupon> loader = mock(Supplier.class);
 
-        verify(redisTemplate).execute(any(RedisScript.class),
-                eq(List.of("coupon::{1}::state", "coupon::{1}::members")), any(Object[].class));
-        verify(redisTemplate).execute(any(RedisScript.class),
-                eq(List.of("coupon::{1}::state", "coupon::{1}::members",
-                        "coupon::{1}::duplicate-compensations")), any(Object[].class));
+        Coupon coupon = repository.getCouponOrLoad(1L, loader);
+
+        assertThat(coupon.getCouponId()).isEqualTo(1L);
+        assertThat(coupon.getName()).isEqualTo("캐시 쿠폰");
+        verifyNoInteractions(loader);
+        verify(cacheMetrics).incrementCouponCacheHit();
     }
 
-    private void givenScriptResult(List<?> result) {
-        // execute는 가변 인자 메서드이므로 인자 배열 전체를 매칭해야 스텁이 적용된다.
-        doReturn(result).when(redisTemplate).execute(any(RedisScript.class), anyList(), any(Object[].class));
+    @Test
+    @SuppressWarnings("unchecked")
+    void 캐시_LOAD이면_DB에서_읽어_TTL과_함께_캐시하고_락을_해제한다() {
+        Coupon loaded = new Coupon("DB 쿠폰", 100, 0, 7, NOW, NOW, 1L);
+        HashOperations<String, Object, Object> hash = mock(HashOperations.class);
+        when(redisTemplate.opsForHash()).thenReturn(hash);
+        // 첫 실행은 조회 스크립트(List 반환), 두 번째는 락 해제 스크립트(Long 반환)다.
+        when(redisTemplate.execute(any(RedisScript.class), anyList(), any(Object[].class)))
+                .thenReturn(List.of("LOAD"))
+                .thenReturn(1L);
+
+        Coupon coupon = repository.getCouponOrLoad(1L, () -> loaded);
+
+        assertThat(coupon).isSameAs(loaded);
+        verify(hash).putAll(eq("coupon:1:issue"), argThat((Map<Object, Object> m) -> m.containsKey("value")));
+        verify(redisTemplate).expire("coupon:1:issue", Duration.ofMillis(CACHE_TTL_MS));
+        // 락을 해제하지 않으면 다른 요청이 락 TTL 동안 WAIT 에 묶인다.
+        verify(redisTemplate).execute(any(RedisScript.class), eq(List.of("coupon:1:issue:lock")), any(Object[].class));
+        verify(cacheMetrics).incrementCouponDbRead();
     }
 }

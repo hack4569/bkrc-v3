@@ -5,11 +5,11 @@ import bkrc.chaptersofu.domain.aladin.BookComment;
 import bkrc.chaptersofu.domain.book.Book;
 import bkrc.chaptersofu.domain.book.BookFixture;
 import bkrc.chaptersofu.domain.coupon.Coupon;
-import bkrc.chaptersofu.domain.coupon.MemberCoupon;
+import bkrc.chaptersofu.domain.coupon.Issuance;
+import bkrc.chaptersofu.domain.coupon.IssuanceStatus;
 import bkrc.chaptersofu.domain.like.Like;
 import bkrc.chaptersofu.domain.recommendation.BookRecommendation;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -63,22 +63,36 @@ class ResponseDtoTest {
         assertThat(view.getRecommendCommentList()).isEmpty();
     }
 
+    // MemberCoupon 제거 후 쿠폰 응답은 Coupon(총/발급 수량)과 Issuance(발급 내역) 기준으로 만든다.
     @Test
-    void 쿠폰_응답은_남은_재고와_발급_정보를_계산한다() {
+    void 쿠폰_응답은_총수량에서_발급수량을_뺀_남은_수량을_내려준다() {
         LocalDateTime now = LocalDateTime.of(2026, 11, 28, 12, 0);
-        Coupon coupon = Coupon.create("쿠폰", now, now.plusDays(1), now, now.plusDays(1), 10);
-        ReflectionTestUtils.setField(coupon, "couponId", 1L);
-        MemberCoupon memberCoupon = MemberCoupon.issue(100L, 1L, 10L, now);
+        Coupon coupon = new Coupon("쿠폰", 10, 3, 7, now, now, 1L);
 
         CouponResponse response = CouponResponse.from(coupon);
-        CouponResponse.Issued issued = CouponResponse.Issued.from(memberCoupon, coupon);
 
-        assertThat(response.remainingStock()).isEqualTo(10);
-        assertThat(response.name()).isEqualTo("쿠폰");
-        assertThat(issued.memberCouponId()).isEqualTo(100L);
-        assertThat(issued.couponId()).isEqualTo(1L);
-        assertThat(issued.issuedAt()).isEqualTo(now);
-        assertThat(issued.usedAt()).isNull();
+        assertThat(response).isEqualTo(new CouponResponse(1L, "쿠폰", 10, 7, 7, now));
+    }
+
+    @Test
+    void 쿠폰_응답의_남은_수량은_음수가_되지_않는다() {
+        // Redis 선차감과 DB 반영 시차로 issuedQuantity 가 totalQuantity 를 넘는 순간이 있어도 음수를 노출하면 안 된다.
+        Coupon coupon = new Coupon("쿠폰", 10, 12, 7, null, LocalDateTime.of(2026, 11, 28, 12, 0), 1L);
+
+        assertThat(CouponResponse.from(coupon).remainingQuantity()).isZero();
+    }
+
+    @Test
+    void 보유_쿠폰_응답은_발급_내역과_쿠폰_이름을_합친다() {
+        LocalDateTime issuedAt = LocalDateTime.of(2026, 11, 28, 12, 0);
+        Coupon coupon = new Coupon("쿠폰", 10, 1, 7, issuedAt, issuedAt, 1L);
+        Issuance issuance = new Issuance(10L, 1L, IssuanceStatus.ISSUED, issuedAt, issuedAt.plusDays(7), null, 100L);
+
+        CouponResponse.Issued issued = CouponResponse.Issued.from(issuance, coupon);
+
+        // 만료 시각은 응답에서 다시 계산하지 않고 Issuance 에 저장된 값을 그대로 내려야 사용 검증과 일치한다.
+        assertThat(issued).isEqualTo(new CouponResponse.Issued(100L, 1L, "쿠폰", IssuanceStatus.ISSUED,
+                issuedAt, issuedAt.plusDays(7), null));
     }
 
     @Test

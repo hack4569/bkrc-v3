@@ -23,8 +23,9 @@ class RabbitMQConfigTest {
     @Test
     void 업무_큐는_모두_Dead_Letter_Exchange로_연결된다() {
         // 소비 실패 메시지가 유실되지 않도록 모든 업무 큐에 DLX 설정이 있어야 한다.
+        // 쿠폰 발급은 RabbitMQ 에서 Kafka(IssuanceWorker, DLT)로 옮겨졌으므로 쿠폰 큐는 더 이상 검증 대상이 아니다.
         for (Queue queue : new Queue[]{config.joinQueue(), config.modifyQueue(), config.withdrawQueue(),
-                config.likeQueue(), config.couponIssueQueue()}) {
+                config.likeQueue()}) {
             assertThat(queue.isDurable()).isTrue();
             assertThat(queue.getArguments())
                     .containsEntry("x-dead-letter-exchange", RabbitMQConfig.DEAD_DIRECT_EXCHANGE)
@@ -43,8 +44,6 @@ class RabbitMQConfigTest {
                 RabbitMQConfig.NOTIFICATION_DIRECT_EXCHANGE, RabbitMQConfig.WITHDRAW_ROUTING_KEY);
         assertBinding(config.likeQueueBinding(), RabbitMQConfig.LIKE_QUEUE,
                 RabbitMQConfig.HOTBOOK_DIRECT_EXCHANGE, RabbitMQConfig.LIKE_ROUTING_KEY);
-        assertBinding(config.couponIssueQueueBinding(), RabbitMQConfig.COUPON_ISSUE_QUEUE,
-                RabbitMQConfig.COUPON_DIRECT_EXCHANGE, RabbitMQConfig.COUPON_ISSUE_ROUTING_KEY);
         assertBinding(config.deadLetterQueueBinding(), RabbitMQConfig.DLQ,
                 RabbitMQConfig.DEAD_DIRECT_EXCHANGE, RabbitMQConfig.DEAD_LETTER_ROUTING_KEY);
     }
