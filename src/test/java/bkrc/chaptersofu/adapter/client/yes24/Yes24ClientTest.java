@@ -45,6 +45,36 @@ class Yes24ClientTest {
     }
 
     @Test
+    void 스테디셀러_마지막_페이지를_넘어_404가_오면_빈_목록을_반환한다() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://apis.yes24.com");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        Yes24Client client = new Yes24Client(builder.build(), "001");
+
+        // 404를 예외로 던지면 배치 Reader가 같은 페이지를 반복 skip 하므로, 정상 종료 신호(빈 목록)로 바뀌어야 한다.
+        server.expect(requestTo("https://apis.yes24.com/v1/category/bestsellerSteady"
+                        + "?categoryId=001&page=99&pageSize=20&detail=Y"))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+        assertThat(client.getBestSellerBooks(20, 99)).isEmpty();
+        server.verify();
+    }
+
+    @Test
+    void 스테디셀러_조회가_429로_실패하면_예외를_던진다() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("https://apis.yes24.com");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        Yes24Client client = new Yes24Client(builder.build(), "001");
+
+        // 404 외의 오류(호출 한도 초과 등)는 데이터 끝이 아니므로 지금처럼 예외로 알려야 한다.
+        server.expect(requestTo("https://apis.yes24.com/v1/category/bestsellerSteady"
+                        + "?categoryId=001&page=1&pageSize=20&detail=Y"))
+                .andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+
+        assertThatThrownBy(() -> client.getBestSellerBooks(20, 1))
+                .isInstanceOf(Yes24ClientException.class);
+    }
+
+    @Test
     void 페이지_크기가_문서의_허용_범위를_벗어나면_호출하지_않는다() {
         // 잘못된 요청은 외부 API까지 보내지 않고 호출부에서 즉시 확인할 수 있어야 한다.
         Yes24Client client = new Yes24Client(RestClient.create(), "001");

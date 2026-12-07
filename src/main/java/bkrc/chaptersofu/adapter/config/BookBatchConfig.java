@@ -2,6 +2,7 @@ package bkrc.chaptersofu.adapter.config;
 
 import bkrc.chaptersofu.domain.aladin.AladinBook;
 import bkrc.chaptersofu.domain.aladin.AladinConstants;
+import bkrc.chaptersofu.adapter.batch.BatchJobReportListener;
 import bkrc.chaptersofu.adapter.batch.BookItemProcessor;
 import bkrc.chaptersofu.adapter.batch.BookItemReader;
 import bkrc.chaptersofu.adapter.batch.BookItemWriter;
@@ -28,10 +29,13 @@ public class BookBatchConfig {
     private final BookItemProcessor bookItemProcessor;
     private final BookItemWriter bookItemWriter;
     private final RefreshCacheTasklet refreshCacheTasklet;
+    private final BatchJobReportListener batchJobReportListener;
 
     @Bean
     public Job bookRecommendJob(Step booksFetchStep, Step refreshCacheStep) {
         return new JobBuilder("bookRecommendJob", jobRepository)
+                // Job 종료 시(성공·실패 모두) Step 별 건수와 실패 원인을 Slack 으로 한 번 알린다.
+                .listener(batchJobReportListener)
                 .start(booksFetchStep)
                 .next(refreshCacheStep)
                 .build();
@@ -53,7 +57,6 @@ public class BookBatchConfig {
                 .writer(bookItemWriter)
                 .faultTolerant()
                 .skip(Exception.class)
-                .noSkip(AladinClientException.class)
                 .skipLimit(50)
                 .build();
     }

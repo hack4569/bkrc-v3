@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
@@ -92,6 +93,11 @@ public class Yes24Client implements BookInfo {
             return Yes24BookMapper.toBooks(response.data() == null ? null : response.data().items());
         } catch (Yes24ClientException exception) {
             throw exception;
+        } catch (HttpClientErrorException.NotFound exception) {
+            // YES24는 마지막 페이지를 넘어서 조회하면 404를 응답한다. 이를 예외로 던지면 배치 Reader가
+            // 같은 페이지를 skip 하며 반복 호출해 SkipLimitExceededException 으로 실패하므로, "더 읽을 데이터 없음"으로 본다.
+            // 주의: 경로 오타 같은 진짜 404도 빈 목록이 되므로, 배치 알림의 읽기 건수가 0이면 설정을 의심해야 한다.
+            return List.of();
         } catch (Exception exception) {
             // 네트워크 오류와 역직렬화 오류를 공급자 전용 예외로 통일해 상위 계층의 처리를 단순화한다.
             throw new Yes24ClientException("스테디셀러 API 호출에 실패했습니다.", exception);

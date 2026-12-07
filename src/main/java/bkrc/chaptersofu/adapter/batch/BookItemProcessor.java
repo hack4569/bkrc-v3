@@ -49,7 +49,7 @@ public class BookItemProcessor implements ItemProcessor<Book, Book>, ItemStream 
 
     @Override
     public Book process(Book item) {
-        //if (registeredIsbn13s.contains(item.getIsbn13())) return null;
+        if (registeredIsbn13s.contains(item.getIsbn13())) return null;
         //if (!item.isInAllowedCategories(this.allowedCategoryIds)) return null;
         // 3. 1년 이내 출판된 책이 아니면 skip
         if (!item.wasPublishedBeforeOneYearAgo(LocalDate.now())) return null;

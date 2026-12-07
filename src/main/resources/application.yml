@@ -82,6 +82,11 @@ gpt:
   api_key: ${GPT_API_KEY}
   organization: org-Rsp89ak5ICmT0kiJZX9MlO4B
 
+# 배치 결과 알림용 Slack Incoming Webhook. URL 자체가 비밀값이므로 환경 변수로만 주입한다.
+# 비어 있으면 SlackBatchNotifier 가 전송하지 않고 로그만 남기므로, 로컬에서는 설정하지 않아도 된다.
+slack:
+  batch-webhook-url: ${SLACK_BATCH_WEBHOOK_URL:}
+
 external-api:
   aladin:
     connect-timeout: 10s
