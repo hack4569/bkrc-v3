@@ -25,6 +25,7 @@ public class LoginTest {
         String pw = GeneratorForTest.generatePassword();
         MemberRegisterRequest request = new MemberRegisterRequest(
                 loginId,
+                loginId + "@test.com",
                 pw,
                 pw
         );
@@ -62,6 +63,7 @@ public class LoginTest {
         String pw = GeneratorForTest.generatePassword();
         MemberRegisterRequest request = new MemberRegisterRequest(
                 loginId,
+                loginId + "@test.com",
                 pw,
                 pw
         );

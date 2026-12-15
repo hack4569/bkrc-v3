@@ -4,7 +4,8 @@ import bkrc.chaptersofu.*;
 
 public class GeneratorForTest {
     public static String generateLoginId() {
-        return java.util.UUID.randomUUID() + "tester";
+        // 회원가입 loginId 규칙(영문·숫자·밑줄 4~20자)에 맞춰야 API 검증을 통과한다. UUID 의 하이픈을 빼고 앞 14자만 쓴다(총 20자).
+        return "tester" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 14);
     }
 
     public static String generatePassword() {

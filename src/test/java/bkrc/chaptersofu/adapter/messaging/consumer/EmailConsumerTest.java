@@ -20,7 +20,7 @@ class EmailConsumerTest {
     @Test
     void 회원가입_메시지를_역직렬화해_이메일_서비스에_전달한다() {
         Event<EventPayload> event = Event.of(EventType.MEMBER_JOIN,
-                new MemberJoinEventPayload(1L, "member", LocalDateTime.now()));
+                new MemberJoinEventPayload(1L, "member", "member@test.com", LocalDateTime.now()));
 
         consumer.listen(event.toJson());
 

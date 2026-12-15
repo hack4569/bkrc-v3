@@ -45,7 +45,7 @@ class LikeRegisterTest {
     @BeforeEach
     void setUp() {
         member = memberRegister.saveMember(
-                new MemberRegisterRequest("likeRegisterUser", "password", "password"));
+                new MemberRegisterRequest("likeRegisterUser", "likeRegisterUser@test.com", "password", "password"));
         bookId = bookRepository.save(createBook(EXTERNAL_ITEM_ID)).getBookId();
         entityManager.flush();
         entityManager.clear();

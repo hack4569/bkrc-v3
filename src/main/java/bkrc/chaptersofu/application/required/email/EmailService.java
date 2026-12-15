@@ -15,9 +15,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class EmailService {
     private final List<EmailEventHandler> emailEventHandlers;
+    private final MailSender mailSender;
+
     public void handleEvent(Event<EventPayload> event) {
         EmailEventHandler<EventPayload> emailEventHandler = findEventHandler(event);
-        emailEventHandler.handle(event);
+        emailEventHandler.handle(event, mailSender);
     }
 
     private EmailEventHandler<EventPayload> findEventHandler(Event<EventPayload> event) {

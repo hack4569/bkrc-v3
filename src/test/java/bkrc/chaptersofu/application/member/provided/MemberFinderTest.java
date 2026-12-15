@@ -27,7 +27,7 @@ class MemberFinderTest {
     @Test
     void 회원_ID로_회원을_조회한다() {
         // Arrange
-        Member member = memberRegister.saveMember(new MemberRegisterRequest("testuser", "password", "password"));
+        Member member = memberRegister.saveMember(new MemberRegisterRequest("testuser", "testuser@test.com", "password", "password"));
         entityManager.flush();
         entityManager.clear();
 
@@ -46,7 +46,7 @@ class MemberFinderTest {
     @Test
     void 로그인_ID로_회원을_조회한다() {
         // Arrange
-        Member member = memberRegister.saveMember(new MemberRegisterRequest("testuser2", "password", "password"));
+        Member member = memberRegister.saveMember(new MemberRegisterRequest("testuser2", "testuser2@test.com", "password", "password"));
         entityManager.flush();
         entityManager.clear();
 

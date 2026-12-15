@@ -42,7 +42,7 @@ class LikeFinderTest {
     @BeforeEach
     void setUp() {
         member = memberRegister.saveMember(
-                new MemberRegisterRequest("likeFinderUser", "password", "password"));
+                new MemberRegisterRequest("likeFinderUser", "likeFinderUser@test.com", "password", "password"));
         firstBookId = bookRepository.save(createBook(FIRST_ITEM_ID, "첫 번째 테스트 도서")).getBookId();
         secondBookId = bookRepository.save(createBook(SECOND_ITEM_ID, "두 번째 테스트 도서")).getBookId();
         entityManager.flush();

@@ -31,7 +31,7 @@ class RecommendationTest {
     @BeforeEach
     void setUp() {
         member = memberRegister.saveMember(
-                new MemberRegisterRequest("recommendationUser", "password", "password"));
+                new MemberRegisterRequest("recommendationUser", "recommendationUser@test.com", "password", "password"));
         entityManager.flush();
         entityManager.clear();
     }

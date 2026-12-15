@@ -47,6 +47,7 @@ class ControllerTraceLoggingAspectTest {
     void 비밀번호_Authorization_업로드파일을_제외하고_요청값을_TRACE로_기록한다(CapturedOutput output) {
         MemberRegisterRequest request = new MemberRegisterRequest(
                 "member-login-id",
+                "member@test.com",
                 "secret-password",
                 "secret-password-check"
         );

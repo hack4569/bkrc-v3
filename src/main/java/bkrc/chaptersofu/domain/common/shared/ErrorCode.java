@@ -16,6 +16,8 @@ public enum ErrorCode {
     USER_NOT_EQUALS_PW(HttpStatus.BAD_REQUEST, "EU1", "비밀번호가 일치하지 않습니다."),
     USER_ALREADY_EXISTS(HttpStatus.CONFLICT, "EU2", "이미 등록된 사용자 입니다."),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "EU3","해당 아이디를 찾을 수 없습니다."),
+    // 로그인 ID 중복(EU2)과 구분해야 클라이언트가 어느 입력란을 고치라고 안내할 수 있다.
+    EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, "EU4", "이미 사용 중인 이메일입니다."),
 
     LIKE_ALREADY_EXISTS(HttpStatus.CONFLICT, "EL1","이미 처리 되었습니다."),
 
