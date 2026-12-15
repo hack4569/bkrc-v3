@@ -81,6 +81,35 @@ class MailMessageTest {
         assertThat(message.maskedTo()).isEqualTo("***");
     }
 
+    @Test
+    void 기록용_JSON에는_가린_주소와_변수_키만_담긴다() {
+        // toString() 처럼 원문 주소·loginId 가 남으면 operation_log 에 개인정보가 쌓인다.
+        MailMessage message = new MailMessage("user@example.com", MailTemplateType.MEMBER_JOIN,
+                Map.of(MailTemplateType.LOGIN_ID, "user123"));
+
+        assertThat(message.toLogDetail())
+                .isEqualTo("{\"to\":\"u***@example.com\",\"variableKeys\":[\"loginId\"]}")
+                .doesNotContain("user@example.com")
+                .doesNotContain("user123");
+    }
+
+    @Test
+    void 기록용_JSON의_변수_키는_정렬되어_항상_같은_문자열이_된다() {
+        // Map 순서에 따라 결과가 바뀌면 같은 메일의 기록을 비교·검색하기 어렵다.
+        MailMessage message = new MailMessage("user@example.com", MailTemplateType.MEMBER_JOIN,
+                Map.of("zeta", "1", "alpha", "2", MailTemplateType.LOGIN_ID, "user123"));
+
+        assertThat(message.toLogDetail())
+                .isEqualTo("{\"to\":\"u***@example.com\",\"variableKeys\":[\"alpha\",\"loginId\",\"zeta\"]}");
+    }
+
+    @Test
+    void 변수가_없으면_빈_배열로_기록된다() {
+        MailMessage message = new MailMessage("user@example.com", MailTemplateType.MEMBER_WITHDRAW, Map.of());
+
+        assertThat(message.toLogDetail()).isEqualTo("{\"to\":\"u***@example.com\",\"variableKeys\":[]}");
+    }
+
     private MailMessage message(String to) {
         return new MailMessage(to, MailTemplateType.MEMBER_JOIN, Map.of(MailTemplateType.LOGIN_ID, "user123"));
     }

@@ -1,5 +1,6 @@
 package bkrc.chaptersofu.adapter.messaging.handler;
 
+import bkrc.chaptersofu.application.log.OperationLogRecorder;
 import bkrc.chaptersofu.application.required.email.EmailEventHandler;
 import bkrc.chaptersofu.application.required.email.MailMessage;
 import bkrc.chaptersofu.application.required.email.MailSender;
@@ -7,6 +8,8 @@ import bkrc.chaptersofu.application.required.email.MailTemplateType;
 import bkrc.chaptersofu.application.required.event.Event;
 import bkrc.chaptersofu.application.required.event.EventType;
 import bkrc.chaptersofu.application.required.event.payload.MemberModifyEventPayload;
+import bkrc.chaptersofu.domain.log.LogType;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -27,13 +30,19 @@ import java.util.Map;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class MemberModifyEmailEventHandler implements EmailEventHandler<MemberModifyEventPayload> {
+
+    // 이메일이 없어 발송하지 않은 경우는 MailSender(발송 결과 기록 포함)까지 가지 않으므로 여기서 직접 SKIPPED 를 기록한다.
+    private final OperationLogRecorder operationLogRecorder;
 
     @Override
     public void handle(Event<MemberModifyEventPayload> event, MailSender mailSender) {
         MemberModifyEventPayload payload = event.getPayload();
         if (payload.getEmail() == null || payload.getEmail().isBlank()) {
-            log.info("MAIL_SKIPPED reason=no-email event=MEMBER_MODIFY memberId={} loginId={}", payload.getMemberId(), payload.getLoginId());
+            // loginId 는 개인을 식별할 수 있어 로그에 원문으로 남기지 않는다. 추적은 memberId 로 한다.
+            log.info("MAIL_SKIPPED reason=no-email event=MEMBER_MODIFY memberId={}", payload.getMemberId());
+            operationLogRecorder.skipped(LogType.MAIL, MailTemplateType.MEMBER_MODIFY.name(), null, "no-email");
             return;
         }
         // 로그인 ID 는 원래 값을 넘기고, 가리는 처리는 문구를 만드는 템플릿이 맡는다.

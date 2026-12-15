@@ -1,5 +1,8 @@
 package bkrc.chaptersofu.application.required.email;
 
+import bkrc.chaptersofu.domain.common.shared.DataSerializer;
+
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -36,5 +39,27 @@ public record MailMessage(String to, MailTemplateType template, Map<String, Stri
             return "***";
         }
         return to.charAt(0) + "***" + to.substring(at);
+    }
+
+    /**
+     * 발송 결과 기록(operation_log.detail)에 남길 JSON. 예: {"to":"u***@example.com","variableKeys":["loginId"]}
+     *
+     * <p>toString() 을 쓰지 않는 이유: record 의 toString 은 수신 주소·템플릿 변수(loginId 등)를 원문 그대로 출력하므로
+     * 로그 테이블에 개인정보가 쌓인다. 또 필드가 추가되면 형식이 말없이 바뀌고, JSON 이 아니어서 SQL 로 꺼내 쓰기도 어렵다.
+     * 그래서 남겨도 되는 값만 명시적으로 골라 JSON 으로 만든다.
+     *
+     * <p>주의
+     * <ul>
+     *   <li>템플릿 변수는 값이 아니라 키만 남긴다. 값에는 loginId 처럼 개인을 식별할 수 있는 정보가 들어간다.</li>
+     *   <li>새 정보를 남기고 싶으면 이 메서드에 직접 추가한다. 추가하기 전에 개인정보인지 반드시 확인한다.</li>
+     *   <li>같은 메시지는 항상 같은 문자열이 되도록 키 순서(LinkedHashMap)와 변수 키 순서(정렬)를 고정한다.</li>
+     *   <li>직렬화에 실패하면 DataSerializer 가 null 을 돌려주며, detail 은 비어 있어도 되는 값이므로 그대로 둔다.</li>
+     * </ul>
+     */
+    public String toLogDetail() {
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("to", maskedTo());
+        detail.put("variableKeys", variables.keySet().stream().sorted().toList());
+        return DataSerializer.serialize(detail);
     }
 }
