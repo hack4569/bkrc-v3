@@ -10,6 +10,7 @@ import bkrc.chaptersofu.domain.coupon.IssuanceStatus;
 import bkrc.chaptersofu.domain.like.Like;
 import bkrc.chaptersofu.domain.recommendation.BookRecommendation;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -97,9 +98,12 @@ class ResponseDtoTest {
 
     @Test
     void 좋아요와_추천_응답은_연관_도서_정보를_포함한다() {
-        MyLikeResponse like = MyLikeResponse.of(Like.create(9L, book, null));
+        Like saved = Like.create(book, null);
+        // 좋아요 ID 는 DB AUTO_INCREMENT 로 채번되므로, 저장 후 상태를 흉내 내기 위해 직접 지정한다.
+        ReflectionTestUtils.setField(saved, "likeId", 9L);
+        MyLikeResponse like = MyLikeResponse.of(saved);
         MyRecommendationResponse recommendation = MyRecommendationResponse.from(
-                BookRecommendation.create(3L, 1L, "cover", "데미안", "link", "추천합니다", null));
+                BookRecommendation.create(1L, "cover", "데미안", "link", "추천합니다", null));
 
         assertThat(like).isEqualTo(new MyLikeResponse(9L, 1L, book.getItemId(), "데미안", book.getCover(),
                 "헤세", book.getPublisher(), book.getLink()));

@@ -79,7 +79,7 @@ class BookQueryAndRecommendationServiceTest {
         HistoryFinder historyFinder = mock(HistoryFinder.class);
         HistoryRegister historyRegister = mock(HistoryRegister.class);
         List<Book> books = List.of(BookFixture.book(1L, "데미안", "헤세", "소설", "2020-01-01"));
-        History history = History.create(1L, 10L, 100L);
+        History history = History.create(1L, 10L);
         ReflectionTestUtils.setField(history, "created", LocalDateTime.now().minusDays(1));
         when(cacheFinder.findAll()).thenReturn(books);
         when(historyFinder.getHistoryByMemberId(10L)).thenReturn(List.of(history));

@@ -40,7 +40,6 @@ public enum ErrorCode {
 
     AUTHENTICATION_FAILED(HttpStatus.UNAUTHORIZED, "EAU1","인증에 실패했습니다."),
     SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "ECM0", "에러가 발생하였습니다."),
-    INVALID_TIME(HttpStatus.INTERNAL_SERVER_ERROR, "ECM1", "Invalid Time"),
     EVENT_HANDLER_NOT_FOUND(HttpStatus.INTERNAL_SERVER_ERROR,"ECM2", "이벤트 핸들러를 찾을 수 없습니다.");
 
     private final HttpStatus status;

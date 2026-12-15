@@ -7,7 +7,6 @@ import bkrc.chaptersofu.application.bkrc.BookRepository;
 import bkrc.chaptersofu.domain.book.BookException;
 import bkrc.chaptersofu.application.required.event.EventType;
 import bkrc.chaptersofu.domain.common.shared.ErrorCode;
-import bkrc.chaptersofu.domain.common.shared.Snowflake;
 import bkrc.chaptersofu.application.like.provided.LikeRegister;
 import bkrc.chaptersofu.domain.like.Like;
 import bkrc.chaptersofu.domain.like.LikeException;
@@ -30,7 +29,6 @@ public class LikeModifyService implements LikeRegister {
     private final LikeRepository likeRepository;
     private final OutboxEventRecorder eventRecorder;
     private final BookRepository bookRepository;
-    private final Snowflake snowflake;
     private final MemberFinder memberFinder;
 
     @Override
@@ -45,7 +43,7 @@ public class LikeModifyService implements LikeRegister {
         var book = bookRepository.findById(bookId)
                 .orElseThrow(() -> new BookException(ErrorCode.BOOK_NOT_FOUND, "bookId=" + bookId));
         var member = memberFinder.getMemberById(memberId);
-        Like like = likeRepository.save(Like.create(snowflake.nextId(), book, member));
+        Like like = likeRepository.save(Like.create(book, member));
         Outbox outbox = publishLikeCountChanged(bookId, memberId, 1);
         // 좋아요와 집계 이벤트 Outbox가 함께 커밋된 시점의 비즈니스 이벤트입니다.
         AfterCommitExecutor.execute(() -> log.info(

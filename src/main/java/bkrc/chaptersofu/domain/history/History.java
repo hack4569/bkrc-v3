@@ -24,8 +24,10 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @Builder
 @EntityListeners(AuditingEntityListener.class)
 public class History extends BaseEntity {
-    @Schema(description = "이력 ID (Snowflake)")
+    // DB AUTO_INCREMENT(IDENTITY)로 채번한다. 저장(persist) 전에는 null 이므로, ID 가 필요하면 저장 결과에서 꺼내야 한다.
+    @Schema(description = "이력 ID (AUTO_INCREMENT)")
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "history_id")
     private Long id;
 
@@ -38,9 +40,8 @@ public class History extends BaseEntity {
     private Long bookId;
 
 
-    public static History create(Long bookId, Long memberId, Long historyId) {
+    public static History create(Long bookId, Long memberId) {
         History history = new History();
-        history.setId(historyId);
         history.setMemberId(memberId);
         history.setBookId(bookId);
         return history;

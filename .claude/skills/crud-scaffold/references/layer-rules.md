@@ -22,8 +22,9 @@ SKILL.md의 체크리스트만으로 판단이 애매할 때 읽는다. 각 규�
 - 수정은 `public void modify(...)`처럼 의도가 드러나는 메서드로 한다. 상태 전이는 `close()`, `approve()`처럼 이름을 붙인다. setter는 두지 않는다. 변경 지점을 한곳에 모아야 규칙이 새지 않는다.
 - 소유자 검증이 필요하면 엔티티에 `boolean isOwnedBy(Long memberId)`를 둔다. 서비스가 이 메서드로 판단한다.
 - ID:
-  - 기본은 `@Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long xId;` (Coupon 방식)
-  - Snowflake가 필요하면 `@Id private Long xId;`로 두고 서비스에서 `snowflake.nextId()`를 팩토리에 넘긴다 (Member 방식).
+  - 항상 `@Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long xId;`로 둔다 (Coupon, Member 방식). 팩토리 메서드는 ID 를 받지 않는다.
+  - ID 는 저장(persist) 후에 생기므로, 로그·응답에 ID 가 필요하면 `repository.save()`가 돌려준 엔티티에서 꺼낸다.
+  - 기존 테이블에 새로 IDENTITY 를 적용할 때는 `ddl-auto: update`가 AUTO_INCREMENT 를 붙이지 않으므로 `src/main/resources/db/`에 ALTER 스크립트를 함께 둔다 (`id-auto-increment.sql` 참고).
 - 생성·수정 시각이 필요하면 `BaseEntity`를 상속한다. Auditing으로 `created`/`updated`가 채워진다.
 - 연관 관계는 `@ManyToOne(fetch = FetchType.LAZY)`를 기본으로 한다. 양방향 `@OneToMany`는 필요할 때만 쓴다. 기본 EAGER는 목록 조회에서 N+1을 만든다.
 - 문자열 컬럼은 `@Column(nullable = ..., length = ...)`로 DB 제약을 명시한다. `ddl-auto: update`가 이 값으로 테이블을 만든다.

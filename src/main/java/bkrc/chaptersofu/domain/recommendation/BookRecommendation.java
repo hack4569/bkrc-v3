@@ -13,7 +13,9 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor
 public class BookRecommendation extends BaseEntity {
+    // DB AUTO_INCREMENT(IDENTITY)로 채번한다. 저장(persist) 전에는 null 이므로, ID 가 필요하면 저장 결과에서 꺼내야 한다.
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long recommendationId;
     @Column(name = "book_id", nullable = false)
     private Long bookId;
@@ -32,10 +34,9 @@ public class BookRecommendation extends BaseEntity {
     @JsonIgnore
     private Member member;
 
-    public static BookRecommendation create(Long id, Long bookId, String cover, String title,
+    public static BookRecommendation create(Long bookId, String cover, String title,
                                              String link, String recommendation, Member member) {
         BookRecommendation value = new BookRecommendation();
-        value.recommendationId = id;
         value.bookId = bookId;
         value.cover = cover;
         value.title = title;

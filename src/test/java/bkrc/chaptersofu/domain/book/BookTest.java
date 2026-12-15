@@ -71,7 +71,7 @@ class BookTest {
     }
 
     private History history(Long bookId, LocalDate createdDate) {
-        History history = History.create(bookId, 10L, bookId * 100);
+        History history = History.create(bookId, 10L);
         // 생성일은 JPA Auditing이 채우는 값이므로 단위 테스트에서는 직접 설정한다.
         ReflectionTestUtils.setField(history, "created", createdDate.atStartOfDay());
         return history;

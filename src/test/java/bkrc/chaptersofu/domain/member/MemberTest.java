@@ -12,9 +12,10 @@ class MemberTest {
     void 회원을_등록할_때_비밀번호를_해시한다() {
         when(passwordEncoder.hashPassword("password")).thenReturn("hashed");
 
-        Member member = Member.register(1L, "member", "member@test.com", "password", passwordEncoder);
+        Member member = Member.register("member", "member@test.com", "password", passwordEncoder);
 
-        assertThat(member.getMemberId()).isEqualTo(1L);
+        // 회원 ID 는 DB AUTO_INCREMENT 로 저장 시점에 채번되므로, 저장 전에는 비어 있어야 한다.
+        assertThat(member.getMemberId()).isNull();
         assertThat(member.getLoginId()).isEqualTo("member");
         assertThat(member.getPassword()).isEqualTo("hashed");
     }
@@ -23,7 +24,7 @@ class MemberTest {
     void 비밀번호를_수정할_때_새_비밀번호를_해시한다() {
         when(passwordEncoder.hashPassword("old")).thenReturn("old-hash");
         when(passwordEncoder.hashPassword("new")).thenReturn("new-hash");
-        Member member = Member.register(1L, "member", "member@test.com", "old", passwordEncoder);
+        Member member = Member.register("member", "member@test.com", "old", passwordEncoder);
 
         member.modify("new", passwordEncoder);
 
@@ -34,7 +35,7 @@ class MemberTest {
     void 입력한_비밀번호가_저장된_해시와_일치하는지_확인한다() {
         when(passwordEncoder.hashPassword("password")).thenReturn("hashed");
         when(passwordEncoder.checkPassword("password", "hashed")).thenReturn(true);
-        Member member = Member.register(1L, "member", "member@test.com", "password", passwordEncoder);
+        Member member = Member.register("member", "member@test.com", "password", passwordEncoder);
 
         assertThat(member.checkPassword("password", passwordEncoder)).isTrue();
     }
@@ -42,7 +43,7 @@ class MemberTest {
     @Test
     void 회원을_등록할_때_이메일을_소문자로_정규화하고_앞뒤_공백을_제거한다() {
         // 대소문자만 다른 이메일이 별개 회원으로 저장되면 DB unique 제약이 중복을 막지 못한다.
-        Member member = Member.register(1L, "member", "  User@Example.COM ", "password", passwordEncoder);
+        Member member = Member.register("member", "  User@Example.COM ", "password", passwordEncoder);
 
         assertThat(member.getEmail()).isEqualTo("user@example.com");
     }

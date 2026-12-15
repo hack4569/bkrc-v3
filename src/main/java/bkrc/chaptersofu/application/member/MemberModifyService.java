@@ -10,7 +10,6 @@ import bkrc.chaptersofu.application.required.outbox.Outbox;
 import bkrc.chaptersofu.application.required.outbox.OutboxEventRecorder;
 import bkrc.chaptersofu.application.support.AfterCommitExecutor;
 import bkrc.chaptersofu.domain.common.shared.ErrorCode;
-import bkrc.chaptersofu.domain.common.shared.Snowflake;
 import bkrc.chaptersofu.domain.member.MemberNotFoundException;
 import bkrc.chaptersofu.application.member.provided.MemberRegister;
 import bkrc.chaptersofu.application.member.provided.MemberModifyRequest;
@@ -35,7 +34,6 @@ import java.time.LocalDateTime;
 @Slf4j
 public class MemberModifyService implements MemberRegister {
     private final MemberRepository memberRepository;
-    private final Snowflake snowflake;
     private final PasswordEncoder passwordEncoder;
     private final OutboxEventRecorder eventRecorder;
 
@@ -45,7 +43,7 @@ public class MemberModifyService implements MemberRegister {
         checkDuplicateEmail(request);
         checkPwd(request.password(), request.passwordCheck());
 
-        var member = Member.register(snowflake.nextId(), request.loginId(), request.email(), request.password(), passwordEncoder);
+        var member = Member.register(request.loginId(), request.email(), request.password(), passwordEncoder);
         var savedMember = memberRepository.save(member);
         // 이메일은 메일 컨슈머가 수신자로 사용하므로 이벤트에 함께 싣는다. 컨슈머가 회원을 다시 조회하지 않아도 되고,
         // 발송 시점에 회원이 이미 탈퇴했더라도 가입 당시 주소로 처리할 수 있다.

@@ -15,8 +15,10 @@ import java.time.LocalDateTime;
 @Getter
 @NoArgsConstructor
 public class Member extends BaseEntity {
-    @Schema(description = "회원 고유 ID (Snowflake)")
+    // DB AUTO_INCREMENT(IDENTITY)로 채번한다. 저장(persist) 전에는 null 이므로, ID 가 필요하면 저장 결과에서 꺼내야 한다.
+    @Schema(description = "회원 고유 ID (AUTO_INCREMENT)")
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long memberId;
 
     @Schema(description = "로그인 ID (유일값)", example = "user123")
@@ -66,9 +68,8 @@ public class Member extends BaseEntity {
 //            return false;
 //        }
 //    }
-    public static Member register(Long id, String loginId, String email, String password, PasswordEncoder passwordEncoder) {
+    public static Member register(String loginId, String email, String password, PasswordEncoder passwordEncoder) {
         Member member = new Member();
-        member.memberId = id;
         member.loginId = loginId;
         // 저장 시점에 정규화해야 "User@Ex.com"과 "user@ex.com"이 별개 회원으로 들어가는 것을 DB unique 제약이 막을 수 있다.
         member.email = normalizeEmail(email);
