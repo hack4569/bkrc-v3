@@ -110,7 +110,7 @@ internal:
 load-test:
   auth-bypass-enabled: ${LOAD_TEST_AUTH_BYPASS_ENABLED:false}
 
-₩₩₩₩# 메일 발송 구현 선택. 현재 구현은 logging(실제로 보내지 않고 로그만 남김) 하나뿐이다.
+# 메일 발송 구현 선택. 현재 구현은 logging(실제로 보내지 않고 로그만 남김) 하나뿐이다.
 # 실제 발송 구현을 추가하면 다른 값(예: smtp)으로 구현체를 고르도록 이 프로퍼티를 쓴다.
 app:
   mail:
